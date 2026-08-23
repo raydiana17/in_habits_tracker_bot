@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>сферы жизни</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0f0f12;
+    --card-bg: #1c1c1f;
+    --text: #f2f2f4;
+    --hint: #9a9aa1;
+    --accent: #34c759;
+    --accent2: #5e9bff;
+    --danger: #ff453a;
+    --border: #2e2e33;
+  }
+  html.light-theme {
+    --bg: #f2f2f7;
+    --card-bg: #ffffff;
+    --text: #111111;
+    --hint: #8e8e93;
+    --accent: #34c759;
+    --accent2: #5e9bff;
+    --danger: #ff3b30;
+    --border: #e5e5ea;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; min-height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    overscroll-behavior-y: none;
+  }
+  #app { max-width: 560px; margin: 0 auto; padding-bottom: 100px; }
+
+  .top-row { display: flex; align-items: flex-start; padding: 0 4px; }
+  header.topbar { flex: 1 1 auto; min-width: 0; padding: 18px 16px 10px; }
+  header.topbar h1 { font-size: 20px; margin: 0 0 6px; line-height: 1.25; }
+  header.topbar p { margin: 0; color: var(--hint); font-size: 13px; }
+  header.topbar p.tagline { margin-bottom: 4px; }
+
+  .controls-box {
+    flex: 0 0 15%; max-width: 132px; min-width: 96px;
+    border-top: 1px solid var(--border);
+    border-left: 1px solid var(--border);
+    border-radius: 0 12px 0 0;
+    margin: 18px 12px 0 0;
+    padding: 10px 8px 12px 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+  }
+  .control-line { width: 100%; display: flex; justify-content: center; }
+  .control-line + .control-line { border-top: 1px solid var(--border); padding-top: 8px; }
+
+  .section { padding: 4px 12px; }
+  .empty { text-align: center; color: var(--hint); font-size: 14px; padding: 40px 20px; }
+
+  /* ---- tab switcher: Сферы жизни / Баланс сфер ---- */
+  .tab-row { display: flex; gap: 8px; padding: 8px 12px 10px; }
+  .tab-btn {
+    flex: 1; text-align: center; padding: 10px 8px; border-radius: 12px;
+    background: var(--card-bg); color: var(--hint);
+    font-size: 13.5px; font-weight: 700; cursor: pointer;
+  }
+  .tab-btn.active { background: var(--accent2); color: #fff; }
+
+  /* ---- theme switch: colored track (amber = light, indigo = dark) with sun/moon knob ---- */
+  .theme-switch {
+    width: 42px; height: 24px; border-radius: 999px;
+    background: linear-gradient(90deg, #ffb020, #ff8a00);
+    position: relative; cursor: pointer; flex: none;
+    transition: background .2s;
+  }
+  .theme-switch.on { background: linear-gradient(90deg, #2b3a8f, #4a3fb0); }
+  .theme-switch .knob {
+    position: absolute; top: 2px; left: 2px; width: 20px; height: 20px;
+    border-radius: 50%; background: #fff; transition: left .18s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+    display: flex; align-items: center; justify-content: center; font-size: 12px;
+  }
+  .theme-switch.on .knob { left: 20px; }
+
+  .period-select {
+    padding: 6px 4px 6px 8px; border-radius: 10px; width: 100%;
+    border: 1px solid var(--border); background: var(--card-bg); color: var(--text);
+    font-size: 11.5px; font-weight: 600; cursor: pointer;
+  }
+
+  /* ---- sphere card ---- */
+  .sphere-card {
+    background: var(--card-bg);
+    border-radius: 16px;
+    margin-bottom: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+  }
+  .sphere-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 12px; cursor: pointer;
+  }
+  .sphere-chevron {
+    width: 18px; text-align: center; color: var(--hint);
+    transition: transform .15s; font-size: 12px; flex: none;
+  }
+  .sphere-card.open .sphere-chevron { transform: rotate(90deg); }
+  .sphere-name { flex: 1; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .color-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; }
+
+  .stat-line { display: flex; align-items: center; gap: 4px; flex: none; font-size: 12px; font-weight: 700; }
+  .stat-count { color: var(--hint); white-space: nowrap; }
+  .stat-dot { font-size: 5px; line-height: 1; color: var(--hint); }
+  .stat-pct.red { color: var(--danger); }
+  .stat-pct.yellow { color: #ff9500; }
+  .stat-pct.green { color: var(--accent); }
+  .sphere-head .stat-line { font-size: 13px; }
+  .sphere-menu-btn {
+    flex: none; width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--hint); font-size: 18px; font-weight: 700; cursor: pointer;
+  }
+  .sphere-order-btns { display: flex; flex-direction: column; flex: none; }
+  .sphere-order-btns div { color: var(--hint); font-size: 10px; line-height: 1; padding: 2px 4px; cursor: pointer; }
+
+  .sphere-body { display: none; padding: 0 12px 12px; }
+  .sphere-card.open .sphere-body { display: block; }
+
+  .sphere-card.dragging, .habit-row.dragging {
+    opacity: 0.55; box-shadow: 0 6px 18px rgba(0,0,0,0.18); z-index: 30; position: relative;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  .drag-handle {
+    flex: none; width: 22px; height: 26px; border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--hint); font-size: 15px; letter-spacing: -1px;
+    cursor: grab; touch-action: none;
+  }
+  .drag-handle:active { cursor: grabbing; }
+  .sphere-card.dragging .drag-handle, .habit-row.dragging .drag-handle { cursor: grabbing; }
+
+  /* ---- habit row ---- */
+  .habit-row { padding: 10px 0; border-top: 1px solid var(--border); }
+  .habit-row:first-child { border-top: none; }
+  .habit-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .habit-name { flex: 1; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .habit-top .stat-line { font-size: 11px; }
+  .habit-menu-btn {
+    flex: none; width: 22px; height: 22px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--hint); font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+
+  .day-scroll {
+    display: flex; overflow-x: auto; scroll-snap-type: x proximity;
+    gap: 0; -ms-overflow-style: none; scrollbar-width: none;
+  }
+  .day-scroll::-webkit-scrollbar { display: none; }
+  .day-cell {
+    flex: 0 0 20%; scroll-snap-align: start;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 0 4px;
+  }
+  .day-dow { font-size: 10px; color: var(--hint); font-weight: 600; text-transform: lowercase; }
+  .day-num { font-size: 10px; color: var(--hint); margin-bottom: 2px; }
+  .day-cell.today .day-dow, .day-cell.today .day-num { color: var(--accent2); }
+  .day-check {
+    width: 32px; height: 32px; border-radius: 10px;
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-weight: 700; color: #fff; cursor: pointer;
+  }
+  .day-check.done { background: var(--accent); border-color: var(--accent); }
+  .day-cell.today .day-check:not(.done) { border-color: var(--accent2); }
+
+  .add-inline {
+    display: flex; align-items: center; gap: 6px;
+    padding: 10px 0 2px; color: var(--accent2); font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+
+  .add-sphere-btn {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: var(--card-bg); border-radius: 14px; padding: 14px;
+    color: var(--accent2); font-weight: 700; font-size: 15px; cursor: pointer;
+    margin-top: 4px;
+  }
+
+  /* ---- overlay / sheets ---- */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 20; opacity: 0; pointer-events: none; transition: opacity .18s;
+  }
+  .overlay.open { opacity: 1; pointer-events: auto; }
+  .sheet {
+    background: var(--card-bg); width: 100%; max-width: 560px;
+    border-radius: 18px 18px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+    transform: translateY(20px); transition: transform .18s;
+    max-height: 85vh; overflow-y: auto;
+  }
+  .overlay.open .sheet { transform: translateY(0); }
+  .sheet h2 { margin: 0 0 14px; font-size: 18px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--hint); margin-bottom: 6px; font-weight: 600; }
+  .field input[type=text], .field select {
+    width: 100%; padding: 11px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg);
+    font-size: 15px; color: var(--text);
+  }
+  .sheet-actions { display: flex; gap: 10px; margin-top: 6px; }
+  .btn { flex: 1; padding: 12px; border-radius: 12px; border: none; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .btn.primary { background: var(--accent2); color: #fff; }
+  .btn.secondary { background: var(--bg); color: var(--text); }
+  .btn.danger { background: var(--bg); color: var(--danger); }
+
+  /* ---- balance section: donut chart + legend + message ---- */
+  .balance-card {
+    background: var(--card-bg); border-radius: 16px; padding: 18px;
+    margin-bottom: 12px;
+  }
+  .donut-wrap { display: flex; justify-content: center; padding: 6px 0 10px; }
+  .donut-wrap svg { width: 190px; height: 190px; }
+  .donut-center-label { text-anchor: middle; }
+  .donut-center-total { font-size: 26px; font-weight: 800; fill: var(--text); }
+  .donut-center-sub { font-size: 11px; fill: var(--hint); }
+
+  .legend-list { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+  .legend-row { display: flex; align-items: center; gap: 10px; }
+  .legend-name { flex: 1; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .legend-stat { font-size: 12.5px; color: var(--hint); font-weight: 600; flex: none; }
+  .legend-share { font-size: 12.5px; font-weight: 700; flex: none; width: 40px; text-align: right; }
+
+  .balance-message {
+    display: flex; align-items: flex-start; gap: 10px;
+    background: var(--card-bg); border-radius: 16px; padding: 14px 16px;
+    font-size: 14px; line-height: 1.4; margin-bottom: 10px;
+  }
+  .balance-message .icon { font-size: 20px; flex: none; }
+
+  .palette-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; padding: 4px 2px 10px; }
+  .palette-swatch {
+    width: 100%; aspect-ratio: 1; border-radius: 50%; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    border: 3px solid transparent; box-sizing: border-box;
+    font-size: 16px; color: #fff; font-weight: 800;
+  }
+  .palette-swatch.selected { border-color: var(--text); }
+
+  .action-list { display: flex; flex-direction: column; gap: 2px; }
+  .action-item {
+    padding: 14px 6px; font-size: 15px; cursor: pointer;
+    border-bottom: 1px solid var(--border);
+  }
+  .action-item:last-child { border-bottom: none; }
+  .action-item.danger { color: var(--danger); }
+  .action-item.disabled { color: var(--hint); pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="top-row">
+    <header class="topbar">
+      <h1>интегральный трекер привычек по сферам жизни</h1>
+      <p class="tagline">помощник по управлению вниманием</p>
+      <p id="pageSubtitle"></p>
+    </header>
+
+    <div class="controls-box">
+      <div class="control-line">
+        <div class="theme-switch" id="themeSwitch" title="тёмная тема"><div class="knob"></div></div>
+      </div>
+      <div class="control-line">
+        <select class="period-select" id="periodSelect" title="период"></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="tab-row">
+    <div class="tab-btn active" data-view="spheres">сферы жизни</div>
+    <div class="tab-btn" data-view="balance">баланс сфер</div>
+  </div>
+
+  <div id="spheresView">
+    <div id="spheresSection" class="section"></div>
+
+    <div class="section">
+      <div class="add-sphere-btn" id="addSphereBtn">+ добавить сферу</div>
+    </div>
+  </div>
+
+  <div id="balanceView" class="section" style="display:none;"></div>
+</div>
+
+<!-- color palette picker sheet: 20 preset colors for a sphere -->
+<div class="overlay" id="colorOverlay">
+  <div class="sheet">
+    <h2>цвет сферы</h2>
+    <div class="palette-grid" id="paletteGrid"></div>
+    <div class="sheet-actions">
+      <button class="btn secondary" id="colorCancelBtn">закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- generic text-input sheet: add/rename sphere, add/rename habit -->
+<div class="overlay" id="textOverlay">
+  <div class="sheet">
+    <h2 id="textSheetTitle">название</h2>
+    <div class="field">
+      <input type="text" id="textInput" maxlength="60" placeholder="введите название">
+    </div>
+    <div class="field" id="moveSphereField" style="display:none;">
+      <label>сфера жизни</label>
+      <select id="moveSphereSelect"></select>
+    </div>
+    <div class="sheet-actions">
+      <button class="btn secondary" id="textCancelBtn">отмена</button>
+      <button class="btn primary" id="textSaveBtn">сохранить</button>
+    </div>
+  </div>
+</div>
+
+<!-- action menu sheet: sphere / habit context actions -->
+<div class="overlay" id="menuOverlay">
+  <div class="sheet">
+    <h2 id="menuSheetTitle">действия</h2>
+    <div class="action-list" id="menuActionList"></div>
+    <div class="sheet-actions" style="margin-top:10px;">
+      <button class="btn secondary" id="menuCancelBtn">закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- generic confirm sheet: replaces window.confirm (unreliable inside Telegram WebView) -->
+<div class="overlay" id="confirmOverlay">
+  <div class="sheet">
+    <h2 id="confirmSheetTitle">подтвердите</h2>
+    <p id="confirmSheetText" style="color:var(--hint); margin:0 0 16px;"></p>
+    <div class="sheet-actions">
+      <button class="btn secondary" id="confirmCancelBtn">отмена</button>
+      <button class="btn danger" id="confirmOkBtn">удалить</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  if (tg) {
+    try { tg.ready(); tg.expand(); } catch(e){}
+  }
+
+  // ---------- theme (light/dark), default dark ----------
+  var THEME_STORAGE_KEY = 'habit_tracker_theme_v1';
+  var isDark = true;
+  try {
+    var savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    if (savedTheme === 'light') isDark = false;
+  } catch(e){}
+  function applyTheme(){
+    document.documentElement.classList.toggle('light-theme', !isDark);
+    var sw = document.getElementById('themeSwitch');
+    if (sw) {
+      sw.classList.toggle('on', isDark);
+      var knob = sw.querySelector('.knob');
+      if (knob) knob.textContent = isDark ? '🌙' : '☀️';
+    }
+  }
+  applyTheme();
+
+  var STORAGE_KEY = 'habit_tracker_data_v2';
+  var state = { initialized: false, spheres: [], habits: [] };
+
+  var DEFAULT_SPHERES = [
+    { name: 'тело', habits: ['йога', 'силовые тренировки', 'массаж', 'прогулка'] },
+    { name: 'когнитивная', habits: ['чтение', 'изучение языка', 'курсы', 'подкаст'] },
+    { name: 'психо-эмоциональная', habits: ['медитация', 'молитва', 'дневник', 'терапия', 'дыхание', 'рефлексия'] },
+    { name: 'психо-сексуальная', habits: ['близость', 'ecstatic dance', 'тантра'] },
+    { name: 'любопытство', habits: ['путешествия', 'новое место', 'новое действие'] },
+    { name: 'карьера', habits: ['работа проект n', 'курсы', 'менторство'] },
+    { name: 'творчество', habits: ['создание контента', 'писательство', 'создание нового'] },
+    { name: 'семья', habits: ['время с родными', 'встречи с родными', 'свидание'] },
+    { name: 'дружба', habits: ['встречи', 'групповые активности', 'диалог'] },
+    { name: 'служение другим', habits: ['благотворительность', 'волонтёрство', 'помощь ближнему'] }
+  ];
+
+  // 20 distinct, accessible colors — one per sphere, used for its checkboxes and its
+  // slice in the "Баланс сфер" pie chart. A new sphere gets the first color not already
+  // used by another sphere; fully editable per sphere via the palette picker.
+  var COLOR_PALETTE = [
+    '#d92626', '#b1562f', '#d99126', '#b1a42f', '#b5d926',
+    '#70b12f', '#4ad926', '#2fb13c', '#26d96e', '#2fb18a',
+    '#26d9d9', '#2f8ab1', '#266ed9', '#2f3cb1', '#4a26d9',
+    '#702fb1', '#b526d9', '#b12fa4', '#d92691', '#b12f56'
+  ];
+  function colorForIndex(i){ return COLOR_PALETTE[i % COLOR_PALETTE.length]; }
+  function pickUnusedColor(){
+    var used = state.spheres.map(function(s){ return s.color; }).filter(Boolean);
+    for (var i = 0; i < COLOR_PALETTE.length; i++){
+      if (used.indexOf(COLOR_PALETTE[i]) === -1) return COLOR_PALETTE[i];
+    }
+    return colorForIndex(state.spheres.length); // more spheres than palette colors — cycle
+  }
+
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  function toDateStr(d){
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function todayStr(){ return toDateStr(new Date()); }
+
+  var DOW = ['вс','пн','вт','ср','чт','пт','сб'];
+  function lastNDays(n){
+    var arr = [];
+    var base = new Date();
+    base.setHours(0,0,0,0);
+    for (var i = n-1; i >= 0; i--){
+      var d = new Date(base);
+      d.setDate(d.getDate() - i);
+      arr.push(d);
+    }
+    return arr;
+  }
+  var GRID_DAYS = 180; // ~6 months of scrollable history in the day grid
+  var DAY_RANGE, TODAY;
+  function refreshToday(){
+    DAY_RANGE = lastNDays(GRID_DAYS);
+    TODAY = todayStr();
+  }
+  refreshToday();
+
+  function addDays(d, n){ var r = new Date(d); r.setDate(r.getDate() + n); return r; }
+
+  // Bump this whenever a new default sphere is added to DEFAULT_SPHERES, and add a
+  // matching step in runMigrations() below — that way people who already have saved
+  // data (so seedDefaults() won't run again) still get the new sphere merged in
+  // automatically, without touching anything they've already customized.
+  var SEED_VERSION = 5;
+
+  function seedDefaults(){
+    DEFAULT_SPHERES.forEach(function(s, sIdx){
+      var sphereId = uid();
+      state.spheres.push({ id: sphereId, name: s.name, order: sIdx, color: pickUnusedColor() });
+      s.habits.forEach(function(hName, hIdx){
+        state.habits.push({ id: uid(), sphereId: sphereId, name: hName, order: hIdx, completions: {} });
+      });
+    });
+    state.initialized = true;
+    state.seedVersion = SEED_VERSION;
+  }
+
+  function addSphereIfMissing(name, habitNames){
+    if (state.spheres.some(function(s){ return s.name === name; })) return;
+    var maxOrder = state.spheres.reduce(function(m,s){ return Math.max(m, s.order); }, -1);
+    var sphereId = uid();
+    state.spheres.push({ id: sphereId, name: name, order: maxOrder + 1, color: pickUnusedColor() });
+    habitNames.forEach(function(hName, hIdx){
+      state.habits.push({ id: uid(), sphereId: sphereId, name: hName, order: hIdx, completions: {} });
+    });
+  }
+
+  // Rename a habit in-place (keeps its id/completions/order) if the old name exists
+  // and the new name doesn't already exist in that sphere; add missing habits; and
+  // drop habits that are no longer wanted ONLY when they have zero completions, so
+  // real tracked history is never silently destroyed by a default-list update.
+  function restructureSphereHabits(sphereName, renames, finalNames){
+    var sphere = state.spheres.find(function(s){ return s.name === sphereName; });
+    if (!sphere) return false;
+    var changed = false;
+    var hs = state.habits.filter(function(h){ return h.sphereId === sphere.id; });
+
+    (renames || []).forEach(function(pair){
+      var oldName = pair[0], newName = pair[1];
+      var h = hs.find(function(x){ return x.name === oldName; });
+      var already = hs.some(function(x){ return x.name === newName; });
+      if (h && !already) { h.name = newName; changed = true; }
+    });
+
+    hs = state.habits.filter(function(h){ return h.sphereId === sphere.id; });
+    var maxOrder = hs.reduce(function(m,h){ return Math.max(m, h.order||0); }, -1);
+    finalNames.forEach(function(name){
+      if (!hs.some(function(h){ return h.name === name; })) {
+        maxOrder += 1;
+        state.habits.push({ id: uid(), sphereId: sphere.id, name: name, order: maxOrder, completions: {} });
+        changed = true;
+      }
+    });
+
+    hs = state.habits.filter(function(h){ return h.sphereId === sphere.id; });
+    hs.forEach(function(h){
+      var wanted = finalNames.indexOf(h.name) !== -1;
+      var empty = Object.keys(h.completions || {}).length === 0;
+      if (!wanted && empty) {
+        state.habits = state.habits.filter(function(x){ return x.id !== h.id; });
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
+  function runMigrations(){
+    var v = state.seedVersion || 1;
+    if (v >= SEED_VERSION) return; // already up to date, nothing to do
+    if (v < 2) {
+      addSphereIfMissing('Служение другим', ['Благотворительность', 'Помощь близкому']);
+    }
+    if (v < 3) {
+      sortedSpheres().forEach(function(s, i){
+        if (!s.color) s.color = pickUnusedColor();
+      });
+    }
+    if (v < 4) {
+      restructureSphereHabits('Тело', [], ['Йога','Силовые тренировки','Массаж','Прогулка']);
+      restructureSphereHabits('Психо-эмоциональная',
+        [['Ведение дневника','Дневник'], ['Дыхательные практики','Дыхание']],
+        ['Медитация','Молитва','Дневник','Терапия','Дыхание','Рефлексия']);
+      restructureSphereHabits('Психо-сексуальная', [], ['Близость','Ecstatic dance','Тантра']);
+      restructureSphereHabits('Карьера', [['Работа','Работа проект N']], ['Работа проект N','Курсы','Менторство']);
+      restructureSphereHabits('Творчество', [['Ведение блога','Создание контента']], ['Создание контента','Писательство','Создание нового']);
+      restructureSphereHabits('Семья', [], ['Время с родными','Встречи с родными','Свидание']);
+      restructureSphereHabits('Служение другим', [['Помощь близкому','Помощь ближнему']], ['Благотворительность','Волонтёрство','Помощь ближнему']);
+    }
+    if (v < 5) {
+      // Everything lowercase, everywhere — including names the person already
+      // typed themselves (custom spheres/habits), not just the default set.
+      state.spheres.forEach(function(s){ if (s.name) s.name = s.name.toLowerCase(); });
+      state.habits.forEach(function(h){ if (h.name) h.name = h.name.toLowerCase(); });
+    }
+    // Mark as up to date and persist, whether or not anything actually changed —
+    // otherwise a no-op migration step would keep re-running on every load forever.
+    state.seedVersion = SEED_VERSION;
+    save();
+  }
+
+  // ---------- persistence ----------
+  // Telegram CloudStorage caps each value at 4096 characters. History grows over time,
+  // so once the saved state gets close to that limit we stop pushing to CloudStorage
+  // (localStorage keeps working regardless — it's the real source of truth on this device).
+  var CLOUD_VALUE_LIMIT = 3900;
+  function save(){
+    var json = JSON.stringify(state);
+    try { localStorage.setItem(STORAGE_KEY, json); } catch(e){}
+    if (tg && tg.CloudStorage && json.length <= CLOUD_VALUE_LIMIT) {
+      try { tg.CloudStorage.setItem(STORAGE_KEY, json, function(){}); } catch(e){}
+    }
+  }
+
+  function load(cb){
+    function fromLocal(){
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) state = JSON.parse(raw);
+      } catch(e){}
+      finish();
+    }
+    function finish(){
+      if (!state.initialized) { seedDefaults(); save(); }
+      else { runMigrations(); }
+      cb();
+    }
+    if (tg && tg.CloudStorage) {
+      try {
+        tg.CloudStorage.getItem(STORAGE_KEY, function(err, value){
+          if (!err && value) {
+            try { state = JSON.parse(value); } catch(e){}
+            finish();
+          } else {
+            fromLocal();
+          }
+        });
+        return;
+      } catch(e){}
+    }
+    fromLocal();
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  // ---------- data helpers ----------
+  function sortedSpheres(){
+    return state.spheres.slice().sort(function(a,b){ return a.order - b.order; });
+  }
+  function habitsOf(sphereId){
+    return state.habits
+      .filter(function(h){ return h.sphereId === sphereId; })
+      .sort(function(a,b){ return (a.order||0) - (b.order||0); });
+  }
+  // ---------- period selector ----------
+  var PERIODS = [
+    { key: 'week', label: 'неделя' },
+    { key: 'month', label: 'месяц' },
+    { key: 'thisMonth', label: 'этот месяц' },
+    { key: 'lastMonth', label: 'прошлый месяц' },
+    { key: '3months', label: '3 месяца' },
+    { key: 'halfyear', label: 'полгода' },
+    { key: 'thisYear', label: 'этот год' },
+    { key: 'lastYear', label: 'прошлый год' },
+    { key: 'allTime', label: 'за всё время' }
+  ];
+  var PERIOD_STORAGE_KEY = 'habit_tracker_period_v1';
+  var selectedPeriod = 'month';
+  try {
+    var savedPeriod = localStorage.getItem(PERIOD_STORAGE_KEY);
+    if (savedPeriod && PERIODS.some(function(p){ return p.key === savedPeriod; })) selectedPeriod = savedPeriod;
+  } catch(e){}
+
+  function periodBounds(key){
+    var today = new Date();
+    today.setHours(0,0,0,0);
+    var start, end = today;
+    switch(key){
+      case 'week': start = addDays(today, -6); break;
+      case 'month': start = addDays(today, -29); break;
+      case 'thisMonth': start = new Date(today.getFullYear(), today.getMonth(), 1); break;
+      case 'lastMonth': {
+        var y = today.getFullYear(), m = today.getMonth() - 1;
+        if (m < 0) { m = 11; y--; }
+        start = new Date(y, m, 1);
+        end = new Date(y, m + 1, 0);
+        break;
+      }
+      case '3months': start = addDays(today, -89); break;
+      case 'halfyear': start = addDays(today, -181); break;
+      case 'thisYear': start = new Date(today.getFullYear(), 0, 1); break;
+      case 'lastYear': {
+        var y2 = today.getFullYear() - 1;
+        start = new Date(y2, 0, 1);
+        end = new Date(y2, 11, 31);
+        break;
+      }
+      case 'allTime': start = new Date(2000, 0, 1); break;
+      default: start = addDays(today, -6);
+    }
+    if (end > today) end = today;
+    return { start: start, end: end };
+  }
+
+  function daysBetween(start, end){
+    var arr = [];
+    var d = new Date(start);
+    while (d <= end) { arr.push(new Date(d)); d.setDate(d.getDate() + 1); }
+    return arr;
+  }
+
+  // Days completed within the selected period, and the resulting percentage.
+  // Every habit is measured the same way, over the same date range, regardless
+  // of when it was created — a day you tick stays counted no matter what.
+  function habitStats(habit, periodKey){
+    var b = periodBounds(periodKey);
+    var days = daysBetween(b.start, b.end);
+    var done = days.filter(function(d){ return habit.completions[toDateStr(d)]; }).length;
+    return { done: done, total: days.length, pct: Math.round((done / days.length) * 100) };
+  }
+
+  function sphereStats(sphereId, periodKey){
+    var hs = habitsOf(sphereId);
+    if (hs.length === 0) return null;
+    var done = 0, pctSum = 0;
+    hs.forEach(function(h){ var st = habitStats(h, periodKey); done += st.done; pctSum += st.pct; });
+    return { done: done, pct: Math.round(pctSum / hs.length) };
+  }
+
+  function pctColorClass(pct){
+    if (pct === null) return '';
+    if (pct <= 33) return 'red';
+    if (pct <= 66) return 'yellow';
+    return 'green';
+  }
+
+  function pluralActions(n){
+    var n100 = n % 100, n10 = n % 10;
+    if (n100 >= 11 && n100 <= 14) return 'действий';
+    if (n10 === 1) return 'действие';
+    if (n10 >= 2 && n10 <= 4) return 'действия';
+    return 'действий';
+  }
+
+  // "14 действий ● 3%" — or just "—" when there's nothing to show (empty sphere).
+  function statLineHTML(done, pct){
+    if (pct === null) return '<div class="stat-line"><span class="stat-count">—</span></div>';
+    return '<div class="stat-line">' +
+      '<span class="stat-count">'+done+' '+pluralActions(done)+'</span>' +
+      '<span class="stat-dot">●</span>' +
+      '<span class="stat-pct '+pctColorClass(pct)+'">'+pct+'%</span>' +
+    '</div>';
+  }
+
+  var openSpheres = {}; // sphereId -> bool
+  var daySrollPositions = {}; // habitId -> scrollLeft, to preserve after re-render
+
+  // ---------- rendering ----------
+  var spheresSection = document.getElementById('spheresSection');
+  var pageSubtitle = document.getElementById('pageSubtitle');
+  var periodSelect = document.getElementById('periodSelect');
+  var themeSwitch = document.getElementById('themeSwitch');
+  var spheresView = document.getElementById('spheresView');
+  var balanceView = document.getElementById('balanceView');
+  var colorOverlay = document.getElementById('colorOverlay');
+  var paletteGrid = document.getElementById('paletteGrid');
+  var colorCancelBtn = document.getElementById('colorCancelBtn');
+
+  var MONTHS_RU = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  var WEEKDAYS_RU_FULL = ['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+  function setSubtitle(){
+    var d = new Date();
+    pageSubtitle.textContent = WEEKDAYS_RU_FULL[d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS_RU[d.getMonth()];
+  }
+
+  function dayGridHTML(habit, color){
+    // Newest first (leftmost) so today is always visible without scrolling;
+    // scrolling to the right reveals earlier history.
+    var ordered = DAY_RANGE.slice().reverse();
+    var cells = ordered.map(function(d){
+      var ds = toDateStr(d);
+      var isToday = ds === TODAY;
+      var done = !!habit.completions[ds];
+      var style = done ? ' style="background:'+color+';border-color:'+color+'"' : '';
+      return '' +
+      '<div class="day-cell'+(isToday?' today':'')+'" data-date="'+ds+'">' +
+        '<div class="day-dow">'+DOW[d.getDay()]+'</div>' +
+        '<div class="day-num">'+d.getDate()+'</div>' +
+        '<div class="day-check'+(done?' done':'')+'"'+style+' data-action="toggleDay" data-habit="'+habit.id+'" data-date="'+ds+'">'+(done?'✓':'')+'</div>' +
+      '</div>';
+    }).join('');
+    return '<div class="day-scroll" data-habit-scroll="'+habit.id+'">'+cells+'</div>';
+  }
+
+  function habitRowHTML(habit, sphereColor){
+    var st = habitStats(habit, selectedPeriod);
+    return '' +
+    '<div class="habit-row" data-habit-id="'+habit.id+'">' +
+      '<div class="habit-top">' +
+        '<div class="habit-name">'+escapeHtml(habit.name)+'</div>' +
+        statLineHTML(st.done, st.pct) +
+        '<div class="drag-handle" title="перетащить">⠿</div>' +
+        '<div class="habit-menu-btn" data-action="habitMenu" data-id="'+habit.id+'">⋮</div>' +
+      '</div>' +
+      dayGridHTML(habit, sphereColor) +
+    '</div>';
+  }
+
+  function sphereCardHTML(sphere, idx, total){
+    var isOpen = !!openSpheres[sphere.id];
+    var hs = habitsOf(sphere.id);
+    var color = sphere.color || colorForIndex(idx);
+    var body = '';
+    if (isOpen) {
+      if (hs.length === 0) {
+        body += '<div class="empty" style="padding:16px 0;">пока нет привычек в этой сфере.</div>';
+      } else {
+        body += hs.map(function(h){ return habitRowHTML(h, color); }).join('');
+      }
+      body += '<div class="add-inline" data-action="addHabit" data-sphere="'+sphere.id+'">+ добавить привычку</div>';
+    }
+    var st = sphereStats(sphere.id, selectedPeriod);
+    return '' +
+    '<div class="sphere-card'+(isOpen?' open':'')+'" data-sphere-id="'+sphere.id+'">' +
+      '<div class="sphere-head" data-action="toggleSphere" data-id="'+sphere.id+'">' +
+        '<div class="sphere-chevron">▸</div>' +
+        '<div class="color-dot" style="background:'+color+'"></div>' +
+        '<div class="sphere-name">'+escapeHtml(sphere.name)+'</div>' +
+        (st ? statLineHTML(st.done, st.pct) : '<div class="stat-line"><span class="stat-count">—</span></div>') +
+        '<div class="drag-handle" title="перетащить" data-stop="1">⠿</div>' +
+        '<div class="sphere-menu-btn" data-action="sphereMenu" data-id="'+sphere.id+'" data-stop="1">⋮</div>' +
+      '</div>' +
+      '<div class="sphere-body">'+body+'</div>' +
+    '</div>';
+  }
+
+  function renderPeriodSelect(){
+    periodSelect.innerHTML = PERIODS.map(function(p){
+      return '<option value="'+p.key+'"'+(p.key===selectedPeriod?' selected':'')+'>'+p.label+'</option>';
+    }).join('');
+  }
+
+  // ---------- "Баланс сфер" — pie chart of ticked actions per sphere over the period ----------
+  var BALANCE_DOMINANCE_RATIO = 1.8; // a sphere is "dominating" once its share passes 1.8x the even split
+
+  // Real filled donut slices via SVG arc paths — no stroke-dasharray seams/rounding
+  // artifacts at the boundary between the last and first slice.
+  function polarPoint(cx, cy, r, angleDeg){
+    var rad = (angleDeg - 90) * Math.PI / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+  function donutSlicePath(cx, cy, rOuter, rInner, startAngle, endAngle){
+    // Guard against a degenerate 360° sweep (single 100% slice), where start and
+    // end points coincide and the arc collapses to nothing.
+    if (endAngle - startAngle >= 359.99) endAngle = startAngle + 359.99;
+    var largeArc = (endAngle - startAngle) > 180 ? 1 : 0;
+    var startOuter = polarPoint(cx, cy, rOuter, startAngle);
+    var endOuter = polarPoint(cx, cy, rOuter, endAngle);
+    var startInner = polarPoint(cx, cy, rInner, endAngle);
+    var endInner = polarPoint(cx, cy, rInner, startAngle);
+    return [
+      'M', startOuter.x.toFixed(2), startOuter.y.toFixed(2),
+      'A', rOuter, rOuter, 0, largeArc, 1, endOuter.x.toFixed(2), endOuter.y.toFixed(2),
+      'L', startInner.x.toFixed(2), startInner.y.toFixed(2),
+      'A', rInner, rInner, 0, largeArc, 0, endInner.x.toFixed(2), endInner.y.toFixed(2),
+      'Z'
+    ].join(' ');
+  }
+
+  function renderBalanceView(){
+    var spheres = sortedSpheres().filter(function(s){ return habitsOf(s.id).length > 0; });
+    if (spheres.length === 0) {
+      balanceView.innerHTML = '<div class="empty">добавьте хотя бы одну привычку в какую-нибудь сферу, чтобы увидеть баланс.</div>';
+      return;
+    }
+    var rows = spheres.map(function(s){
+      var st = sphereStats(s.id, selectedPeriod);
+      return { sphere: s, done: st ? st.done : 0 };
+    });
+    var total = rows.reduce(function(sum,r){ return sum + r.done; }, 0);
+
+    var svg;
+    if (total === 0) {
+      svg = '<circle cx="95" cy="95" r="72" fill="none" stroke="var(--border)" stroke-width="26"/>';
+    } else {
+      var angle = 0;
+      svg = rows.filter(function(r){ return r.done > 0; }).map(function(r){
+        var frac = r.done / total;
+        var sweep = frac * 360;
+        var d = donutSlicePath(95, 95, 85, 59, angle, angle + sweep);
+        angle += sweep;
+        return '<path d="'+d+'" fill="'+r.sphere.color+'"/>';
+      }).join('');
+    }
+
+    var legend = rows.map(function(r){
+      var share = total > 0 ? Math.round((r.done/total)*100) : 0;
+      return '<div class="legend-row">' +
+        '<div class="color-dot" style="background:'+r.sphere.color+'"></div>' +
+        '<div class="legend-name">'+escapeHtml(r.sphere.name)+'</div>' +
+        '<div class="legend-stat">'+r.done+' '+pluralActions(r.done)+'</div>' +
+        '<div class="legend-share">'+share+'%</div>' +
+      '</div>';
+    }).join('');
+
+    // ---- balance / imbalance messages — independent checks, any number can show at once ----
+    var messages = [];
+    if (total === 0) {
+      messages.push({ icon: '⚪', text: 'нет отметок за выбранный период — пока нечего анализировать.' });
+    } else {
+      var missing = rows.filter(function(r){ return r.done === 0; }).map(function(r){ return r.sphere.name; });
+      if (missing.length > 0) {
+        messages.push({ icon: '⚠️', text: 'отсутствуют сферы жизни за этот период: «' + missing.join('», «') + '» — по ним нет ни одной отметки.' });
+      }
+      var avgShare = 1 / rows.length;
+      var top = rows.reduce(function(a,b){ return b.done > a.done ? b : a; });
+      var topShare = top.done / total;
+      if (topShare > avgShare * BALANCE_DOMINANCE_RATIO) {
+        messages.push({ icon: '⚠️', text: '«' + top.sphere.name + '» забирает ' + Math.round(topShare*100) + '% всего внимания за период — фокус явно смещён в эту сферу.' });
+      }
+      if (messages.length === 0) {
+        messages.push({ icon: '✅', text: 'сферы жизни в балансе.' });
+      }
+    }
+
+    balanceView.innerHTML =
+      '<div class="balance-card">' +
+        '<div class="donut-wrap"><svg viewBox="0 0 190 190">' + svg +
+          '<text x="95" y="91" class="donut-center-label donut-center-total">'+total+'</text>' +
+          '<text x="95" y="109" class="donut-center-label donut-center-sub">'+pluralActions(total)+'</text>' +
+        '</svg></div>' +
+        '<div class="legend-list">' + legend + '</div>' +
+      '</div>' +
+      messages.map(function(m){
+        return '<div class="balance-message"><span class="icon">'+m.icon+'</span><span>'+m.text+'</span></div>';
+      }).join('');
+  }
+
+  function renderAll(){
+    renderPeriodSelect();
+    var spheres = sortedSpheres();
+    if (spheres.length === 0) {
+      spheresSection.innerHTML = '<div class="empty">пока нет ни одной сферы жизни.<br>нажмите «добавить сферу» ниже.</div>';
+    } else {
+      spheresSection.innerHTML = spheres.map(function(s,i){ return sphereCardHTML(s, i, spheres.length); }).join('');
+    }
+    // restore day-scroll positions (default: 0 — today is the leftmost cell)
+    document.querySelectorAll('[data-habit-scroll]').forEach(function(el){
+      var hid = el.getAttribute('data-habit-scroll');
+      if (daySrollPositions[hid] != null) {
+        el.scrollLeft = daySrollPositions[hid];
+      }
+      el.addEventListener('scroll', function(){ daySrollPositions[hid] = el.scrollLeft; });
+    });
+    populateMoveSphereSelect();
+    renderBalanceView();
+  }
+
+  // ---------- toggling ----------
+  function toggleSphereOpen(id){
+    openSpheres[id] = !openSpheres[id];
+    renderAll();
+  }
+
+  function toggleDay(habitId, dateStr){
+    if (dateStr > TODAY) return;
+    var habit = state.habits.find(function(h){ return h.id === habitId; });
+    if (!habit) return;
+    if (habit.completions[dateStr]) delete habit.completions[dateStr];
+    else habit.completions[dateStr] = true;
+    if (tg && tg.HapticFeedback) { try { tg.HapticFeedback.impactOccurred('light'); } catch(e){} }
+    save();
+    renderAll();
+  }
+
+  var suppressedDragItem = null;
+  document.addEventListener('click', function(e){
+    if (suppressedDragItem && suppressedDragItem.contains(e.target)) {
+      suppressedDragItem = null;
+      e.preventDefault(); e.stopPropagation();
+      return;
+    }
+    var t = e.target.closest('[data-action]');
+    if (!t) return;
+    var action = t.getAttribute('data-action');
+    if (action === 'toggleSphere') {
+      if (e.target.closest('.sphere-menu-btn, .drag-handle')) return;
+      toggleSphereOpen(t.getAttribute('data-id'));
+    } else if (action === 'sphereMenu') {
+      e.stopPropagation();
+      openSphereMenu(t.getAttribute('data-id'));
+    } else if (action === 'habitMenu') {
+      openHabitMenu(t.getAttribute('data-id'));
+    } else if (action === 'toggleDay') {
+      toggleDay(t.getAttribute('data-habit'), t.getAttribute('data-date'));
+    } else if (action === 'addHabit') {
+      openAddHabit(t.getAttribute('data-sphere'));
+    }
+  });
+  document.getElementById('addSphereBtn').addEventListener('click', openAddSphere);
+
+  periodSelect.addEventListener('change', function(){
+    selectedPeriod = periodSelect.value;
+    try { localStorage.setItem(PERIOD_STORAGE_KEY, selectedPeriod); } catch(err){}
+    renderAll();
+  });
+
+  themeSwitch.addEventListener('click', function(){
+    isDark = !isDark;
+    try { localStorage.setItem(THEME_STORAGE_KEY, isDark ? 'dark' : 'light'); } catch(err){}
+    applyTheme();
+  });
+
+  // ---------- tabs: Сферы жизни / Баланс сфер ----------
+  document.querySelectorAll('.tab-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      document.querySelectorAll('.tab-btn').forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      var view = btn.getAttribute('data-view');
+      spheresView.style.display = view === 'spheres' ? '' : 'none';
+      balanceView.style.display = view === 'balance' ? '' : 'none';
+      if (view === 'balance') renderBalanceView();
+    });
+  });
+
+  // ---------- sphere color picker: a grid of 20 preset colors ----------
+  function openColorPicker(sphereId){
+    var sp = state.spheres.find(function(s){ return s.id === sphereId; });
+    if (!sp) return;
+    var usedByOthers = state.spheres
+      .filter(function(s){ return s.id !== sphereId; })
+      .map(function(s){ return s.color; });
+    paletteGrid.innerHTML = COLOR_PALETTE.map(function(c){
+      var isSelected = c === sp.color;
+      var isTaken = !isSelected && usedByOthers.indexOf(c) !== -1;
+      return '<div class="palette-swatch'+(isSelected?' selected':'')+'" style="background:'+c+'" data-color="'+c+'" title="'+(isTaken?'уже используется другой сферой':'')+'">'+(isSelected?'✓':(isTaken?'·':''))+'</div>';
+    }).join('');
+    Array.prototype.forEach.call(paletteGrid.children, function(el){
+      el.addEventListener('click', function(){
+        sp.color = el.getAttribute('data-color');
+        save();
+        colorOverlay.classList.remove('open');
+        renderAll();
+      });
+    });
+    colorOverlay.classList.add('open');
+  }
+  colorCancelBtn.addEventListener('click', function(){ colorOverlay.classList.remove('open'); });
+  colorOverlay.addEventListener('click', function(e){ if (e.target === colorOverlay) colorOverlay.classList.remove('open'); });
+
+  // ---------- drag reorder via a dedicated handle (⠿) — works identically with mouse and touch ----------
+  document.addEventListener('pointerdown', function(e){
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    var handle = e.target.closest('.drag-handle');
+    if (!handle) return;
+    e.preventDefault();
+
+    var triggerHead = handle.closest('.sphere-head');
+    var triggerHabit = handle.closest('.habit-top');
+    var item, container, itemSelector, isSphere;
+
+    if (triggerHead) {
+      item = triggerHead.closest('.sphere-card');
+      container = item ? item.parentElement : null;
+      itemSelector = '.sphere-card';
+      isSphere = true;
+    } else if (triggerHabit) {
+      item = triggerHabit.closest('.habit-row');
+      container = item ? item.parentElement : null;
+      itemSelector = '.habit-row';
+      isSphere = false;
+    } else {
+      return;
+    }
+    if (!item || !container) return;
+
+    var pointerId = e.pointerId;
+    item.classList.add('dragging');
+    try { handle.setPointerCapture(pointerId); } catch(err){}
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch(err){} }
+
+    function onMove(ev){
+      if (ev.pointerId !== pointerId) return;
+      ev.preventDefault();
+      var siblings = Array.prototype.slice.call(container.querySelectorAll(':scope > ' + itemSelector))
+        .filter(function(el){ return el !== item; });
+      var y = ev.clientY;
+      var after = null;
+      for (var i = 0; i < siblings.length; i++){
+        var rect = siblings[i].getBoundingClientRect();
+        if (y < rect.top + rect.height / 2) { after = siblings[i]; break; }
+      }
+      if (after) container.insertBefore(item, after);
+      else container.appendChild(item);
+    }
+
+    function finish(){
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onCancel);
+      item.classList.remove('dragging');
+      try { handle.releasePointerCapture(pointerId); } catch(err){}
+    }
+
+    function onUp(ev){
+      if (ev.pointerId !== pointerId) return;
+      finish();
+      suppressedDragItem = item;
+      setTimeout(function(){ if (suppressedDragItem === item) suppressedDragItem = null; }, 300);
+
+      var ids = Array.prototype.slice.call(container.querySelectorAll(':scope > ' + itemSelector))
+        .map(function(el){ return isSphere ? el.getAttribute('data-sphere-id') : el.getAttribute('data-habit-id'); });
+
+      if (isSphere) {
+        ids.forEach(function(id, idx){
+          var sp = state.spheres.find(function(s){ return s.id === id; });
+          if (sp) sp.order = idx;
+        });
+      } else {
+        ids.forEach(function(id, idx){
+          var h = state.habits.find(function(h){ return h.id === id; });
+          if (h) h.order = idx;
+        });
+      }
+      save();
+      renderAll();
+    }
+    function onCancel(ev){
+      if (ev.pointerId !== pointerId) return;
+      finish();
+      renderAll();
+    }
+
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onCancel);
+  });
+
+  // ---------- text sheet (add/rename) ----------
+  var textOverlay = document.getElementById('textOverlay');
+  var textSheetTitle = document.getElementById('textSheetTitle');
+  var textInput = document.getElementById('textInput');
+  var textCancelBtn = document.getElementById('textCancelBtn');
+  var textSaveBtn = document.getElementById('textSaveBtn');
+  var moveSphereField = document.getElementById('moveSphereField');
+  var moveSphereSelect = document.getElementById('moveSphereSelect');
+  var textMode = null; // {type, id}
+
+  function populateMoveSphereSelect(){
+    moveSphereSelect.innerHTML = sortedSpheres().map(function(s){
+      return '<option value="'+s.id+'">'+escapeHtml(s.name)+'</option>';
+    }).join('');
+  }
+
+  function openTextSheet(opts){
+    textSheetTitle.textContent = opts.title;
+    textInput.value = opts.value || '';
+    textInput.placeholder = opts.placeholder || 'введите название';
+    moveSphereField.style.display = opts.showSphere ? '' : 'none';
+    if (opts.showSphere) {
+      populateMoveSphereSelect();
+      moveSphereSelect.value = opts.sphereId || '';
+    }
+    textMode = opts;
+    textOverlay.classList.add('open');
+    setTimeout(function(){ textInput.focus(); }, 50);
+  }
+  function closeTextSheet(){ textOverlay.classList.remove('open'); textMode = null; }
+  textCancelBtn.addEventListener('click', closeTextSheet);
+  textOverlay.addEventListener('click', function(e){ if (e.target === textOverlay) closeTextSheet(); });
+
+  textSaveBtn.addEventListener('click', function(){
+    var val = textInput.value.trim().toLowerCase();
+    if (!val) { textInput.focus(); return; }
+    if (!textMode) return;
+    if (textMode.type === 'addSphere') {
+      var maxOrder = state.spheres.reduce(function(m,s){ return Math.max(m, s.order); }, -1);
+      state.spheres.push({ id: uid(), name: val, order: maxOrder + 1, color: pickUnusedColor() });
+    } else if (textMode.type === 'renameSphere') {
+      var sp = state.spheres.find(function(s){ return s.id === textMode.id; });
+      if (sp) sp.name = val;
+    } else if (textMode.type === 'addHabit') {
+      var maxHOrder = state.habits.filter(function(h){ return h.sphereId === textMode.sphereId; })
+        .reduce(function(m,h){ return Math.max(m, h.order||0); }, -1);
+      state.habits.push({ id: uid(), sphereId: textMode.sphereId, name: val, order: maxHOrder + 1, completions: {} });
+    } else if (textMode.type === 'renameHabit') {
+      var h = state.habits.find(function(h){ return h.id === textMode.id; });
+      if (h) {
+        h.name = val;
+        if (textMode.showSphere && moveSphereSelect.value !== h.sphereId) {
+          var newSphereId = moveSphereSelect.value;
+          var maxOrder2 = state.habits.filter(function(x){ return x.sphereId === newSphereId; })
+            .reduce(function(m,x){ return Math.max(m, x.order||0); }, -1);
+          h.sphereId = newSphereId;
+          h.order = maxOrder2 + 1;
+        }
+      }
+    }
+    save();
+    closeTextSheet();
+    renderAll();
+  });
+
+  function openAddSphere(){
+    openTextSheet({ type: 'addSphere', title: 'новая сфера жизни', placeholder: 'например: здоровье' });
+  }
+  function openAddHabit(sphereId){
+    openSpheres[sphereId] = true;
+    openTextSheet({ type: 'addHabit', sphereId: sphereId, title: 'новая привычка', placeholder: 'например: йога' });
+  }
+
+  // ---------- action menu sheet ----------
+  var menuOverlay = document.getElementById('menuOverlay');
+  var menuSheetTitle = document.getElementById('menuSheetTitle');
+  var menuActionList = document.getElementById('menuActionList');
+  var menuCancelBtn = document.getElementById('menuCancelBtn');
+
+  function openMenuSheet(title, items){
+    menuSheetTitle.textContent = title;
+    menuActionList.innerHTML = '';
+    items.forEach(function(it){
+      var div = document.createElement('div');
+      div.className = 'action-item' + (it.danger ? ' danger' : '') + (it.disabled ? ' disabled' : '');
+      div.textContent = it.label;
+      div.addEventListener('click', function(){
+        closeMenuSheet();
+        it.onClick();
+      });
+      menuActionList.appendChild(div);
+    });
+    menuOverlay.classList.add('open');
+  }
+  function closeMenuSheet(){ menuOverlay.classList.remove('open'); }
+  menuCancelBtn.addEventListener('click', closeMenuSheet);
+  menuOverlay.addEventListener('click', function(e){ if (e.target === menuOverlay) closeMenuSheet(); });
+
+  // ---------- confirm sheet (replaces window.confirm, unreliable in Telegram WebView) ----------
+  var confirmOverlay = document.getElementById('confirmOverlay');
+  var confirmSheetTitle = document.getElementById('confirmSheetTitle');
+  var confirmSheetText = document.getElementById('confirmSheetText');
+  var confirmOkBtn = document.getElementById('confirmOkBtn');
+  var confirmCancelBtn = document.getElementById('confirmCancelBtn');
+  var pendingConfirmAction = null;
+
+  function openConfirmSheet(text, onConfirm, okLabel, title){
+    confirmSheetTitle.textContent = title || 'подтвердите удаление';
+    confirmSheetText.textContent = text;
+    confirmOkBtn.textContent = okLabel || 'удалить';
+    pendingConfirmAction = onConfirm;
+    confirmOverlay.classList.add('open');
+  }
+  function closeConfirmSheet(){ confirmOverlay.classList.remove('open'); pendingConfirmAction = null; }
+  confirmCancelBtn.addEventListener('click', closeConfirmSheet);
+  confirmOverlay.addEventListener('click', function(e){ if (e.target === confirmOverlay) closeConfirmSheet(); });
+  confirmOkBtn.addEventListener('click', function(){
+    var action = pendingConfirmAction;
+    closeConfirmSheet();
+    if (action) action();
+  });
+
+  function openSphereMenu(sphereId){
+    var sphere = state.spheres.find(function(s){ return s.id === sphereId; });
+    if (!sphere) return;
+    openMenuSheet(sphere.name, [
+      { label: '✎ переименовать', onClick: function(){
+        openTextSheet({ type: 'renameSphere', id: sphereId, title: 'переименовать сферу', value: sphere.name });
+      }},
+      { label: '🎨 изменить цвет', onClick: function(){
+        openColorPicker(sphereId);
+      }},
+      { label: '🗑 удалить сферу', danger: true, onClick: function(){
+        openConfirmSheet('удалить сферу «'+sphere.name+'» вместе со всеми её привычками? это действие необратимо.', function(){
+          state.spheres = state.spheres.filter(function(s){ return s.id !== sphereId; });
+          state.habits = state.habits.filter(function(h){ return h.sphereId !== sphereId; });
+          save();
+          renderAll();
+        }, 'удалить сферу');
+      }}
+    ]);
+  }
+
+  function openHabitMenu(habitId){
+    var habit = state.habits.find(function(h){ return h.id === habitId; });
+    if (!habit) return;
+    openMenuSheet(habit.name, [
+      { label: '✎ переименовать / переместить в другую сферу', onClick: function(){
+        openTextSheet({ type: 'renameHabit', id: habitId, title: 'изменить привычку', value: habit.name, showSphere: true, sphereId: habit.sphereId });
+      }},
+      { label: '🗑 удалить привычку', danger: true, onClick: function(){
+        openConfirmSheet('удалить привычку «'+habit.name+'»? вся история отметок по ней будет потеряна.', function(){
+          state.habits = state.habits.filter(function(h){ return h.id !== habitId; });
+          save();
+          renderAll();
+        }, 'удалить привычку');
+      }}
+    ]);
+  }
+
+  // ---------- init ----------
+  setSubtitle();
+  load(function(){
+    var spheres = sortedSpheres();
+    if (spheres.length > 0) openSpheres[spheres[0].id] = true;
+    renderAll();
+  });
+
+  // Keep "today" correct if the app is left open across midnight (checked every minute).
+  setInterval(function(){
+    if (todayStr() !== TODAY) {
+      refreshToday();
+      setSubtitle();
+      daySrollPositions = {};
+      renderAll();
+    }
+  }, 60000);
+})();
+</script>
+</body>
+</html>
